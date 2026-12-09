@@ -3,11 +3,15 @@
  * the request that left the program, the JSON that came back, the assistant
  * message, the token usage and each SSE chunk.
  *
+ * `step` is the one kind a lesson itself writes: a numbered line of the work it
+ * did (build the request, execute a tool, verify a receipt) with a pass/fail
+ * mark, so the panel can show the processing order the material describes.
+ *
  * It is a file inside the run's private VFS directory, read once after the run
  * and then thrown away with the directory. Nothing here is persisted in the
  * session, and the API key is masked before a line is ever written.
  */
-export const TRACE_KINDS = ['request', 'response', 'assistant', 'usage', 'chunk', 'error'] as const;
+export const TRACE_KINDS = ['request', 'response', 'assistant', 'usage', 'chunk', 'error', 'step'] as const;
 
 export type TraceKind = (typeof TRACE_KINDS)[number];
 

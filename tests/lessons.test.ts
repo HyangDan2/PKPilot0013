@@ -162,10 +162,21 @@ describe('frontmatter reader', () => {
 
 describe('bundled lesson catalog', () => {
   it('ships the bundled lessons in order', () => {
-    expect(LESSONS.map((lesson) => lesson.id)).toEqual(['python-hello', 'git-basics', 'chat-completion']);
+    expect(LESSONS.map((lesson) => lesson.id)).toEqual([
+      'python-hello',
+      'git-basics',
+      'chat-completion',
+      // The LLM App track: five chapters, one card each.
+      'llm-app-chat',
+      'llm-app-image',
+      'llm-app-orchestration',
+      'llm-app-tools',
+      'llm-app-receipt',
+    ]);
     expect(lessonById('python-hello')?.runtime).toBe('python');
     expect(lessonById('git-basics')?.runtime).toBe('git');
     expect(lessonById('chat-completion')?.runtime).toBe('python');
+    expect(lessonById('llm-app-tools')?.runtime).toBe('python');
   });
 
   it('declares the panel slots each runtime needs', () => {

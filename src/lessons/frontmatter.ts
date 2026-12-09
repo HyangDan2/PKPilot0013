@@ -415,6 +415,7 @@ export function lessonFromData(data: Record<string, unknown>, body: string, file
     title: asLocalized(data.title, 'title'),
     subtitle: asLocalized(data.subtitle, 'subtitle'),
     level: asLocalized(data.level ?? { ko: '기초', en: 'Beginner' }, 'level'),
+    track: data.track === undefined || data.track === null ? undefined : asLocalized(data.track, 'track'),
     runtime,
     entry,
     panels,

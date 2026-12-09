@@ -68,6 +68,11 @@ export function Landing({ lang, lessons, onOpen }: LandingProps) {
                           <Icon size={14} />
                           {lesson.runtime === 'git' ? t(lang, 'runtimeGit') : t(lang, 'runtimePython')}
                         </span>
+                        {lesson.track && (
+                          <span className="card-track" data-testid={`lesson-track-${lesson.id}`}>
+                            {lesson.track[lang]}
+                          </span>
+                        )}
                         <span className="card-level">{lesson.level[lang]}</span>
                       </span>
                       <span className="card-title">{lesson.title[lang]}</span>
