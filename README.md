@@ -12,13 +12,49 @@ The IDE shell is written once. A new course is a new markdown file.
 
 ## Lessons
 
-| Lesson | Runtime | Panel slots | What the learner does |
-| --- | --- | --- | --- |
-| **Python Hello World** | Real CPython 3.13 via [Pyodide](https://pyodide.org) (WASM, fetched from jsDelivr on first run) | `output` | Prints, f-strings, a `for` loop and `sum()` — run with the button, `Ctrl+Enter` or `python main.py` |
-| **Git Basics** | A purpose-built educational Git engine (in-memory tree snapshots, a virtual `origin`) | `git-graph`, `working-tree` | `init`, `add`, `commit`, `switch -c`, `merge`, `remote add`, `push` — watching the commit graph, the staging area and the remote change |
-| **LLM Chat Completion Basics** | Real CPython 3.13 via Pyodide | `completion`, `output` | Builds an OpenAI-compatible request, reads the response, plays multi-turn roles, sets temperature/max tokens and streams SSE chunks — in Mock Mode with no key, or Live Mode against the learner's own Base URL |
+| Lesson | Track | Runtime | Panel slots | What the learner does |
+| --- | --- | --- | --- | --- |
+| **Python Hello World** | — | Real CPython 3.13 via [Pyodide](https://pyodide.org) (WASM, fetched from jsDelivr on first run) | `output` | Prints, f-strings, a `for` loop and `sum()` — run with the button, `Ctrl+Enter` or `python main.py` |
+| **Git Basics** | — | A purpose-built educational Git engine (in-memory tree snapshots, a virtual `origin`) | `git-graph`, `working-tree` | `init`, `add`, `commit`, `switch -c`, `merge`, `remote add`, `push` — watching the commit graph, the staging area and the remote change |
+| **LLM Chat Completion Basics** | — | Real CPython 3.13 via Pyodide | `completion`, `output` | Builds an OpenAI-compatible request, reads the response, plays multi-turn roles, sets temperature/max tokens and streams SSE chunks — in Mock Mode with no key, or Live Mode against the learner's own Base URL |
+| **LLM App 1 · Chat** | `LLM App` | Real CPython 3.13 via Pyodide | `completion`, `output` | Asks a question, takes the answer as a strict `json_schema`, parses `choices[0].message.content` and renders only what passes validation |
+| **LLM App 2 · Image** | `LLM App` | Real CPython 3.13 via Pyodide | `completion`, `output` | Sends a receipt photo and a question in one `user` message (`text` + `image_url`) and reads the date back out of the answer |
+| **LLM App 3 · Orchestration** | `LLM App` | Real CPython 3.13 via Pyodide | `completion`, `output` | One model call extracts `receipt_fields`; the app adds the line amounts and compares them with the printed total and today's date |
+| **LLM App 4 · Tool Calling** | `LLM App` | Real CPython 3.13 via Pyodide | `completion`, `output` | Answers a `tool_calls` request (`sum_amounts`), appends the matching `role: "tool"` message and takes the structured second answer |
+| **LLM App 5 · Receipt verification** | `LLM App` | Real CPython 3.13 via Pyodide | `completion`, `output` | Photo → `verify_receipt` tool call → strict `receipt_answer` JSON, then the app cross-checks the keys and values against its own calculation |
 
-All three lessons are bilingual (KO/EN); Python Hello World carries four missions, Git Basics six and Chat Completion eight, plus a free-practice mode. Chat Completion never stores the API key: it lives in component state, travels to the worker as per-run environment variables, is masked in Python and again in the panel, and never appears in the saved session or lesson files.
+All eight lessons are bilingual (KO/EN). Python Hello World carries four missions, Git Basics six,
+Chat Completion eight, and the LLM App chapters four or five each (the last mission of most chapters
+is a deliberate break: a broken schema, a wrong call id, a tampered tool result). Chat Completion and
+every LLM App chapter never store the API key: it lives in component state, travels to the worker as
+per-run environment variables, is masked in Python and again in the panel, and never appears in the
+saved session or lesson files.
+
+## The `LLM App` track
+
+Five chapters, one card each, ordered 4–8 on the catalog and marked with an `LLM App` chip
+(`track:` in the frontmatter). They follow the diary post
+[OpenAI로 LLM 앱 만들기](https://hyangdan2.github.io/diary/posts/2026-12-09-llm-app-in-five-chapters/).
+
+**Mock Mode is a model, not a recording.** Each chapter's `openai_client.py` reads the request it is
+handed and answers from it: the amount and count words in the question become the arithmetic answer,
+the `response_format` schema decides the JSON keys, the presence of an `image_url` part decides
+whether there is anything to read, and a `tool` message's `content` decides the final answer. Break
+something — a strict schema missing `additionalProperties: false`, a `tool_call_id` that does not
+belong to the request, a tool result that says 11,000 — and the mock refuses or echoes it the way the
+real API would, so the chapter's verification step has something real to catch.
+
+**Live Mode is the same code.** The panel's Base URL · API Key · Model ID are handed to Python as
+`LLM_*` environment variables; the client then `pyfetch`es `{Base URL}/chat/completions` with the
+same body (`response_format`, `image_url`, `tools`, `tool_calls`) and the same 45-second budget.
+Chapters 2, 3 and 5 send the example receipt as a public URL (`public/lessons/receipt.jpg`), which a
+real model can fetch; `photo.py` shows where a learner's own Base64 photo would go.
+
+**The panel shows the work.** `request`, `response`, `assistant`, `usage` and the SSE `chunk` view
+are joined by a `steps` tab: the lesson's own numbered processing order with a ✓/✕ per step
+(`api.trace_step(...)` in Python writes `{"kind": "step", "label", "ok", "detail"}` to the run's
+trace file). Each chapter's material lists the same steps, so the diagram in the text and the panel
+agree.
 
 ## How a lesson is defined
 
@@ -31,7 +67,7 @@ order: 1
 title: { ko: Python Hello World, en: Python Hello World }
 subtitle: { ko: 설치 없이 첫 코드를 실행합니다, en: Run your first code }
 runtime: python                 # python | git
-panels: [output]                # output | git-graph | working-tree
+panels: [output]                # output | completion | git-graph | working-tree
 entry: main.py
 files:
   main.py: |
@@ -51,7 +87,11 @@ missions:
 - Files are bundled at build time with `import.meta.glob('./lessons/*.md', { query: '?raw' })`, so
   the catalog is the folder listing.
 - `panels` decides which cards the right column assembles and in which order
-  (`output`, `git-graph`, `working-tree`). Unknown ids fail the build-time parse.
+  (`output`, `completion`, `git-graph`, `working-tree`). Unknown ids fail the build-time parse.
+- `track: { ko, en }` is optional and only paints the chip on the catalog card; five lessons sharing
+  one label read as one course. `completion:` (a `mode`, `baseUrl`, `model` and the two prompts)
+  feeds the connection panel, and `runTimeout` raises the 20-second program limit for a chapter
+  that waits on a provider.
 - Mission checks are declarative and evaluated against the live sandbox state after every command:
   `ran`, `stdout-contains`, `stdout-matches`, `stdout-lines`, `file-contains`, `file-matches`,
   `git-init`, `git-commits`, `git-branch`, `git-merge`, `git-remote`, `git-push`, or an `all`

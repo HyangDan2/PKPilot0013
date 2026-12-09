@@ -57,6 +57,11 @@ export interface Lesson {
   title: Localized;
   subtitle: Localized;
   level: Localized;
+  /**
+   * The course a lesson belongs to (`LLM App`, `Git`, …), shown as a chip on its
+   * catalog card. Optional: a lesson without one is simply uncategorised.
+   */
+  track?: Localized;
   runtime: RuntimeId;
   /** File opened first when the lesson loads. */
   entry: string;

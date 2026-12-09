@@ -14,13 +14,22 @@ import type { CompletionSettings } from '../state/completion';
 import type { RunOutput } from '../state/useSandbox';
 import { redactTrace, type TraceEvent } from '../tracks/python/trace';
 
-type Tab = 'request' | 'response' | 'assistant' | 'usage' | 'stream';
+type Tab = 'request' | 'response' | 'steps' | 'assistant' | 'usage' | 'stream';
 
-const TABS: Tab[] = ['request', 'response', 'assistant', 'usage', 'stream'];
+const TABS: Tab[] = ['request', 'response', 'steps', 'assistant', 'usage', 'stream'];
 
-const tabKey: Record<Tab, 'completionTabRequest' | 'completionTabResponse' | 'completionTabAssistant' | 'completionTabUsage' | 'completionTabStream'> = {
+const tabKey: Record<
+  Tab,
+  | 'completionTabRequest'
+  | 'completionTabResponse'
+  | 'completionTabSteps'
+  | 'completionTabAssistant'
+  | 'completionTabUsage'
+  | 'completionTabStream'
+> = {
   request: 'completionTabRequest',
   response: 'completionTabResponse',
+  steps: 'completionTabSteps',
   assistant: 'completionTabAssistant',
   usage: 'completionTabUsage',
   stream: 'completionTabStream',
@@ -70,6 +79,21 @@ const chunksOf = (events: TraceEvent[]): string[] => {
   return pieces;
 };
 
+/** The processing-order lines a lesson wrote itself, in the order it wrote them. */
+const stepsOf = (events: TraceEvent[]): { label: string; detail: string; ok: boolean | null }[] =>
+  events.flatMap((event) => {
+    if (event.kind !== 'step') return [];
+    const step = asRecord(event.data);
+    if (!step) return [];
+    return [
+      {
+        label: typeof step.label === 'string' ? step.label : '',
+        detail: typeof step.detail === 'string' ? step.detail : '',
+        ok: typeof step.ok === 'boolean' ? step.ok : null,
+      },
+    ];
+  });
+
 const pretty = (value: unknown): string => {
   if (value === undefined) return '';
   if (typeof value === 'string') return value;
@@ -108,6 +132,7 @@ export function CompletionPanel({ lang, settings, onChange, run, running, stale 
   const assistant = assistantOf(events);
   const usage = usageOf(events);
   const chunks = chunksOf(events);
+  const steps = stepsOf(events);
   const failure = errorText(events, run);
   const mock = settings?.mode !== 'live';
   const hasTrace = events.length > 0;
@@ -241,6 +266,31 @@ export function CompletionPanel({ lang, settings, onChange, run, running, stale 
             <p className="viz-empty">{empty}</p>
           )
         )}
+
+        {tab === 'steps' &&
+          (steps.length > 0 ? (
+            <ol className="completion-steps" data-testid="completion-steps">
+              {steps.map((step, index) => (
+                <li
+                  key={`${index}-${step.label}`}
+                  className={step.ok === false ? 'fail' : step.ok === true ? 'pass' : 'plain'}
+                >
+                  <span className="step-mark" aria-hidden>
+                    {step.ok === false ? '✕' : step.ok === true ? '✓' : '·'}
+                  </span>
+                  <span className="step-text">
+                    <b>{step.label}</b>
+                    {step.ok === false && <em> {t(lang, 'completionStepFailed')}</em>}
+                    {step.detail && <code className="step-detail">{step.detail}</code>}
+                  </span>
+                </li>
+              ))}
+            </ol>
+          ) : (
+            <p className="viz-empty" data-testid="completion-steps-empty">
+              {failure || (running ? t(lang, 'completionWaiting') : t(lang, 'completionNoSteps'))}
+            </p>
+          ))}
 
         {tab === 'assistant' && (
           assistant.content ? (
